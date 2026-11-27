@@ -19,9 +19,9 @@ ChatSocket/
 
 | Thành viên | Nhánh Git | File phụ trách | Nhiệm vụ chính |
 | :--- | :--- | :--- | :--- |
-| **Người 1 (Lead)** | `feat/tcp-core` | `state.py`, `protocol.py`, `tcp_layer.py`, `lanchat.py` | Đồng bộ hóa `Lock`, TCP Acceptor/Receiver, framing `MSG`/`FILE`, gửi file đa luồng |
-| **Người 2** | `feat/udp-discovery` | `udp_layer.py` | Gửi `HELLO` broadcast mỗi 3s (port 9999), lắng nghe & timeout peer sau 10s |
-| **Người 3** | `feat/console-ui` | `ui.py` | Giao diện `prompt_toolkit`, xử lý lệnh `/list`, `/chat`, `/send`, `/status`, `/quit` |
+| **Thắng (Lead)** | `feat/tcp-core` | `state.py`, `protocol.py`, `tcp_layer.py`, `lanchat.py` | Đồng bộ hóa `Lock`, TCP Acceptor/Receiver, framing `MSG`/`FILE`, gửi file đa luồng |
+| **Thành** | `feat/udp-discovery` | `udp_layer.py` | Gửi `HELLO` broadcast mỗi 3s (port 9999), lắng nghe & timeout peer sau 10s |
+| **Vinh** | `feat/console-ui` | `ui.py` | Giao diện `prompt_toolkit`, xử lý lệnh `/list`, `/chat`, `/send`, `/status`, `/quit` |
 
 ## Cài đặt & Chạy thử
 
@@ -37,7 +37,7 @@ python lanchat.py
    git checkout main
    git pull origin main
    ```
-2. Tạo/chuyển sang nhánh của mình (ví dụ Người 2):
+2. Tạo/chuyển sang nhánh của mình (ví dụ Thành):
    ```bash
    git checkout -b feat/udp-discovery
    ```
