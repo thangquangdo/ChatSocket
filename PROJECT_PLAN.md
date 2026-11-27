@@ -49,27 +49,27 @@ flowchart TB
 
 ## 3. Phân công nhiệm vụ chi tiết cho 3 người
 
-### Người 1 (Bạn — Làm chính / Tech Lead)
+### Thắng (Lead — Kiến trúc lõi & Tầng UDP)
+- **Nhánh Git:** `feat/udp-discovery`
+- **File phụ trách:** `state.py`, `protocol.py`, `lanchat.py`, `udp_layer.py`
+- **Nhiệm vụ cụ thể:**
+  1. Giữ ổn định khung lõi `state.py`, `protocol.py`, `lanchat.py`.
+  2. Tìm hiểu `socket.SOCK_DGRAM`, `SO_BROADCAST`, `SO_REUSEADDR`.
+  3. Hoàn thiện `udp_broadcaster(state)`: mỗi `3.0` giây gọi `state.get_identity()`, đóng gói bằng `protocol.build_hello(...)` và gửi tới `255.255.255.255:9999`.
+  4. Hoàn thiện `udp_listener(state)`: lắng nghe cổng `9999`, giải mã bằng `protocol.parse_hello(...)`, bỏ qua gói của chính máy mình, gọi `state.update_peer(...)` và `state.remove_stale_peers(10.0)` để phát hiện peer offline sau 10 giây.
+  5. Quản lý GitHub: review Pull Request, xử lý merge conflict và điều phối test ghép nối toàn hệ thống (GĐ 5).
+
+### Thành (Tầng Truyền tải dữ liệu — TCP)
 - **Nhánh Git:** `feat/tcp-core`
-- **File phụ trách:** `state.py`, `protocol.py`, `tcp_layer.py`, `lanchat.py`
+- **File phụ trách:** `tcp_layer.py`
 - **Nhiệm vụ cụ thể:**
   1. Hoàn thiện `tcp_acceptor(state)` và `ensure_connection(peer_key, state)` trong `tcp_layer.py`.
   2. Viết hàm `recv_exact(sock, n)` để đọc đủ byte trên luồng TCP, tránh lỗi cắt/dính gói tin khi mạng chậm hoặc gửi liên tiếp.
-  3. Hoàn thiện `tcp_receiver(...)` xử lý cả 2 loại gói `MSG` (in thẳng nếu đang mở đúng khung chat, hoặc tăng unread và báo `[*]`) và `FILE` (lưu vào thư mục `received_files/`).
-  4. Hoàn thiện `send_text_message(...)` và `send_file(...)` (tạo Thread riêng đọc file theo từng chunk `4096` bytes để gửi).
-  5. Quản lý GitHub: review Pull Request, xử lý merge conflict và điều phối test ghép nối toàn hệ thống (GĐ 5).
+  3. Hoàn thiện `tcp_receiver(...)` xử lý cả 2 loại gói `MSG` (in thẳng nếu đang mở đúng khung chat, hoặc tăng unread và báo `[*]`) và `FILE` (lưu vào thư mục `Downloads`).
+  4. Hoàn thiện `send_text_message(...)` và `send_file(...)` (tạo Thread riêng đọc file theo từng chunk `4096` bytes để gửi không block chat).
+  5. Tự test gửi/nhận tin nhắn và file qua TCP giữa 2 terminal (`127.0.0.1:5000` và `127.0.0.1:6000`).
 
-### Người 2 (Tầng Khám phá mạng — UDP)
-- **Nhánh Git:** `feat/udp-discovery`
-- **File phụ trách:** `udp_layer.py`
-- **Nhiệm vụ cụ thể:**
-  1. Tìm hiểu `socket.SOCK_DGRAM`, `SO_BROADCAST`, `SO_REUSEADDR`.
-  2. Hoàn thiện `udp_broadcaster(state)`: mỗi `3.0` giây gọi `state.get_identity()`, đóng gói bằng `protocol.build_hello(...)` và gửi tới `255.255.255.255:9999`.
-  3. Hoàn thiện `udp_listener(state)`: lắng nghe cổng `9999`, giải mã bằng `protocol.parse_hello(...)`, bỏ qua gói của chính máy mình, gọi `state.update_peer(...)`.
-  4. Gọi `state.remove_stale_peers(10.0)` định kỳ để phát hiện và xóa peer đã offline quá 10 giây.
-  5. Tự test bằng cách chạy 2 terminal khác cổng TCP (`--port 5000` và `--port 5001`) hoặc test giữa 2 máy chung mạng LAN.
-
-### Người 3 (Giao diện Console UI & Kiểm thử / Báo cáo)
+### Vinh (Giao diện Console UI & Kiểm thử / Báo cáo)
 - **Nhánh Git:** `feat/console-ui`
 - **File phụ trách:** `ui.py` (và hỗ trợ tài liệu báo cáo)
 - **Nhiệm vụ cụ thể:**

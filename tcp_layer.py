@@ -1,6 +1,6 @@
 """Tầng Truyền tải dữ liệu (TCP Layer).
 
-Phụ trách: Thành viên 1 / Lead (nhánh `feat/tcp-core`)
+Phụ trách: Thành (nhánh `feat/tcp-core`)
 """
 
 import socket

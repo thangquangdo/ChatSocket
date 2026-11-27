@@ -1,6 +1,6 @@
 """Tầng Khám phá mạng (UDP Layer - Port 9999).
 
-Phụ trách: Thành viên 2 (nhánh `feat/udp-discovery`)
+Phụ trách: Thắng / Lead (nhánh `feat/udp-discovery`)
 """
 
 from state import ChatState

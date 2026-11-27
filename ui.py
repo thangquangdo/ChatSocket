@@ -1,6 +1,6 @@
 """Tầng Giao diện Console (Main Thread) sử dụng prompt_toolkit.
 
-Phụ trách: Thành viên 3 (nhánh `feat/console-ui`)
+Phụ trách: Vinh (nhánh `feat/console-ui`)
 """
 
 from state import ChatState
