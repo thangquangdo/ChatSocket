@@ -1,4 +1,7 @@
-"""Quy chuẩn giao thức tầng ứng dụng và các hằng số dùng chung."""
+"""Quy chuẩn giao thức tầng ứng dụng và các hằng số dùng chung.
+
+Phụ trách: Thành (nhánh `feat/tcp-core`)
+"""
 
 from typing import Optional, Tuple
 
