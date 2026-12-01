@@ -1,6 +1,6 @@
 # Kế Hoạch & Kiến Trúc Dự Án ChatSocket (P2P LAN Chat)
 
-Tài liệu này tóm tắt sơ đồ kiến trúc hệ thống, danh sách các task chính và bảng phân công nhiệm vụ chi tiết cho 3 thành viên (dựa trên [LoTrinh.docx](LoTrinh.docx)).
+Tài liệu này tóm tắt sơ đồ kiến trúc hệ thống, danh sách các task chính và bảng phân công nhiệm vụ chi tiết cho 3 thành viên.
 
 ---
 
