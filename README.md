@@ -20,8 +20,8 @@ ChatSocket/
 | Thành viên | Nhánh Git | File phụ trách | Nhiệm vụ chính |
 | :--- | :--- | :--- | :--- |
 | **Thắng (Lead)** | `feat/udp-discovery` | `state.py`, `lanchat.py`, `udp_layer.py` | Khung lõi & đồng bộ `Lock`, tầng UDP (`HELLO` 3s, timeout 10s), review & merge PR |
-| **Thành** | `feat/tcp-core` | `protocol.py`, `tcp_layer.py` | Chuẩn hóa gói tin (`HELLO`/`MSG`/`FILE`) và toàn bộ tầng TCP (Acceptor/Receiver, gửi file đa luồng) |
-| **Vinh** | `feat/console-ui` | `ui.py` | Giao diện `prompt_toolkit`, xử lý lệnh `/list`, `/chat`, `/send`, `/status`, `/quit` & báo cáo |
+| **Thành** | `feat/tcp-core` | `protocol.py`, `tcp_layer.py` | Chuẩn hóa gói tin (`HELLO`/`MSG`/`FILE`), toàn bộ tầng TCP (gửi file đa luồng), kiểm thử & báo cáo |
+| **Vinh** | `feat/console-ui` | `ui.py` | Giao diện `prompt_toolkit`, xử lý lệnh `/list`, `/chat`, `/send`, `/status`, `/quit` |
 
 ## Cài đặt & Chạy thử
 

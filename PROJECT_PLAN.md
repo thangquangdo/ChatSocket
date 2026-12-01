@@ -60,10 +60,10 @@ flowchart TB
   4. **Hoàn thiện `udp_listener(state)` (`udp_layer.py`):** Lắng nghe cổng `9999`, giải mã bằng `protocol.parse_hello(...)`, bỏ qua gói của chính máy mình, gọi `state.update_peer(...)` khi có máy online và `state.remove_stale_peers(10.0)` để đánh dấu offline sau 10 giây không phản hồi.
   5. **Quản lý GitHub & Ghép code:** Review Pull Request của Thành và Vinh, xử lý merge conflict, tổ chức test End-to-End giữa nhiều máy chung Wi-Fi/LAN.
 
-### Thành (Giao thức gói tin & Tầng Truyền tải TCP)
+### Thành (Giao thức gói tin, Tầng Truyền tải TCP & Kiểm thử / Báo cáo)
 - **Nhánh Git:** `feat/tcp-core`
 - **File phụ trách:** `protocol.py`, `tcp_layer.py`
-- **Mục tiêu:** Chịu trách nhiệm toàn bộ quy chuẩn đóng gói dữ liệu và truyền tải tin nhắn/tập tin tin cậy qua TCP.
+- **Mục tiêu:** Chịu trách nhiệm toàn bộ quy chuẩn đóng gói dữ liệu, truyền tải tin nhắn/tập tin tin cậy qua TCP và tổng hợp kiểm thử/báo cáo cuối kỳ.
 - **Nhiệm vụ cụ thể:**
   1. **Quản lý & hoàn thiện `protocol.py`:**
      - Chốt các hằng số mạng (`UDP_PORT = 9999`, `DEFAULT_TCP_PORT = 5000`, `BROADCAST_INTERVAL = 3.0`, `PEER_TIMEOUT = 10.0`, `BUFFER_SIZE = 4096`).
@@ -73,11 +73,12 @@ flowchart TB
   4. **Hoàn thiện `tcp_receiver(...)` (`tcp_layer.py`):** Bóc tách header `MSG` (lưu vào `state.add_message(...)`, in thẳng nếu đang mở đúng khung chat hoặc tăng unread và báo `[*]`) và `FILE` (đọc đủ kích thước file và lưu vào thư mục `Downloads` mặc định, tránh ghi đè nếu trùng tên).
   5. **Hoàn thiện `send_text_message(...)` & `send_file(...)` (`tcp_layer.py`):** Đảm bảo gửi file chạy trên Thread riêng đọc từng chunk `4096` bytes để không làm đơ giao diện chat chính.
   6. **Tự kiểm thử độc lập:** Test gửi/nhận tin nhắn có dấu tiếng Việt, ký tự `|` và gửi file giữa 2 terminal (`127.0.0.1:5000` và `127.0.0.1:6000`).
+  7. **Kiểm thử & Báo cáo:** Viết kịch bản test End-to-End (chat, unread, gửi file lớn, ngắt kết nối 10s), chụp ảnh demo và tổng hợp báo cáo 5–10 trang.
 
-### Vinh (Giao diện Console UI & Kiểm thử / Báo cáo)
+### Vinh (Giao diện Console UI)
 - **Nhánh Git:** `feat/console-ui`
-- **File phụ trách:** `ui.py` (và hỗ trợ kịch bản test + báo cáo cuối kỳ)
-- **Mục tiêu:** Xây dựng giao diện dòng lệnh mượt mà không bị trôi chữ khi nhận thông báo nền và tổng hợp tài liệu kiểm thử/báo cáo.
+- **File phụ trách:** `ui.py`
+- **Mục tiêu:** Xây dựng giao diện dòng lệnh mượt mà không bị trôi chữ khi nhận thông báo nền.
 - **Nhiệm vụ cụ thể:**
   1. **Tìm hiểu thư viện `prompt_toolkit`:** Nắm cách dùng `PromptSession` và `patch_stdout` để giữ dòng nhập `>` cố định ở đáy màn hình.
   2. **Hoàn thiện vòng lặp nhập liệu `run_ui(state)` (`ui.py`):** Phân biệt văn bản thường (gửi tin nhắn tới `current_chat` qua `tcp_layer.send_text_message`) và lệnh điều khiển bắt đầu bằng `/`.
@@ -88,4 +89,3 @@ flowchart TB
      - `/status <trạng_thái>`: gọi `state.set_my_status(...)` (vd: `online`, `busy`, `away`).
      - `/back`, `/help` và `/quit` (gọi `state.close_all()` để tắt app sạch sẽ).
   4. **Tự kiểm thử UI:** Giả lập nhanh 1–2 peer ảo trong `state.peers` để test trước các lệnh và hiển thị trước khi ghép với code UDP/TCP thật.
-  5. **Kiểm thử & Báo cáo:** Viết kịch bản test End-to-End (chat, unread, gửi file lớn, ngắt kết nối 10s), chụp ảnh demo và tổng hợp báo cáo 5–10 trang.
