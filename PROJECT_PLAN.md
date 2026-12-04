@@ -49,16 +49,14 @@ flowchart TB
 
 ## 3. Phân công nhiệm vụ chi tiết cho 3 người
 
-### Thắng (Lead — Kiến trúc lõi & Tầng UDP)
-- **Nhánh Git:** `feat/udp-discovery`
-- **File phụ trách:** `state.py`, `lanchat.py`, `udp_layer.py`
-- **Mục tiêu:** Đảm bảo bộ nhớ dùng chung an toàn đa luồng, tự động phát hiện thiết bị trong mạng LAN và điều phối ghép code toàn nhóm.
+### Thắng (Lead — Kiến trúc lõi & Điều phối nhóm)
+- **Nhánh Git:** `feat/core`
+- **File phụ trách:** `state.py`, `lanchat.py`
+- **Mục tiêu:** Đảm bảo bộ nhớ dùng chung an toàn đa luồng, giữ ổn định luồng khởi động ứng dụng và điều phối ghép code toàn nhóm.
 - **Nhiệm vụ cụ thể:**
   1. **Giữ ổn định phần lõi:** Quản lý `ChatState` trong `state.py` (dùng `threading.Lock` bảo vệ `peers`, `messages`, `unread`, `connections`) và điểm chạy chính `lanchat.py`.
-  2. **Tìm hiểu kỹ thuật UDP:** `socket.SOCK_DGRAM`, `SO_BROADCAST`, `SO_REUSEADDR` và cách lọc IP cục bộ để tránh tự nhận gói tin của chính mình.
-  3. **Hoàn thiện `udp_broadcaster(state)` (`udp_layer.py`):** Cứ mỗi `3.0` giây gọi `state.get_identity()`, đóng gói bằng `protocol.build_hello(...)` và phát tới `255.255.255.255:9999`.
-  4. **Hoàn thiện `udp_listener(state)` (`udp_layer.py`):** Lắng nghe cổng `9999`, giải mã bằng `protocol.parse_hello(...)`, bỏ qua gói của chính máy mình, gọi `state.update_peer(...)` khi có máy online và `state.remove_stale_peers(10.0)` để đánh dấu offline sau 10 giây không phản hồi.
-  5. **Quản lý GitHub & Ghép code:** Review Pull Request của Thành và Vinh, xử lý merge conflict, tổ chức test End-to-End giữa nhiều máy chung Wi-Fi/LAN.
+  2. **Hỗ trợ tích hợp giữa các tầng:** Đảm bảo interface giữa `state.py`, `udp_layer.py`, `tcp_layer.py` và `ui.py` khớp nhau khi ghép nhánh.
+  3. **Quản lý GitHub & Ghép code:** Review Pull Request của Thành và Vinh, xử lý merge conflict, tổ chức test End-to-End giữa nhiều máy chung Wi-Fi/LAN.
 
 ### Thành (Giao thức gói tin, Tầng Truyền tải TCP & Kiểm thử / Báo cáo)
 - **Nhánh Git:** `feat/tcp-core`
@@ -75,17 +73,20 @@ flowchart TB
   6. **Tự kiểm thử độc lập:** Test gửi/nhận tin nhắn có dấu tiếng Việt, ký tự `|` và gửi file giữa 2 terminal (`127.0.0.1:5000` và `127.0.0.1:6000`).
   7. **Kiểm thử & Báo cáo:** Viết kịch bản test End-to-End (chat, unread, gửi file lớn, ngắt kết nối 10s), chụp ảnh demo và tổng hợp báo cáo 5–10 trang.
 
-### Vinh (Giao diện Console UI)
-- **Nhánh Git:** `feat/console-ui`
-- **File phụ trách:** `ui.py`
-- **Mục tiêu:** Xây dựng giao diện dòng lệnh mượt mà không bị trôi chữ khi nhận thông báo nền.
+### Vinh (Tầng Khám phá mạng UDP & Giao diện Console UI)
+- **Nhánh Git:** `feat/ui-udp`
+- **File phụ trách:** `udp_layer.py`, `ui.py`
+- **Mục tiêu:** Tự động phát hiện peer trong mạng LAN qua UDP và xây dựng giao diện dòng lệnh mượt mà không bị trôi chữ khi nhận thông báo nền.
 - **Nhiệm vụ cụ thể:**
-  1. **Tìm hiểu thư viện `prompt_toolkit`:** Nắm cách dùng `PromptSession` và `patch_stdout` để giữ dòng nhập `>` cố định ở đáy màn hình.
-  2. **Hoàn thiện vòng lặp nhập liệu `run_ui(state)` (`ui.py`):** Phân biệt văn bản thường (gửi tin nhắn tới `current_chat` qua `tcp_layer.send_text_message`) và lệnh điều khiển bắt đầu bằng `/`.
-  3. **Cài đặt đầy đủ các lệnh:**
+  1. **Tìm hiểu kỹ thuật UDP (`udp_layer.py`):** `socket.SOCK_DGRAM`, `SO_BROADCAST`, `SO_REUSEADDR` và cách lọc IP cục bộ để tránh tự nhận gói tin của chính mình.
+  2. **Hoàn thiện `udp_broadcaster(state)` (`udp_layer.py`):** Cứ mỗi `3.0` giây gọi `state.get_identity()`, đóng gói bằng `protocol.build_hello(...)` và phát tới `255.255.255.255:9999`.
+  3. **Hoàn thiện `udp_listener(state)` (`udp_layer.py`):** Lắng nghe cổng `9999`, giải mã bằng `protocol.parse_hello(...)`, bỏ qua gói của chính máy mình, gọi `state.update_peer(...)` khi có máy online và `state.remove_stale_peers(10.0)` để đánh dấu offline sau 10 giây không phản hồi.
+  4. **Tìm hiểu thư viện `prompt_toolkit` (`ui.py`):** Nắm cách dùng `PromptSession` và `patch_stdout` để giữ dòng nhập `>` cố định ở đáy màn hình.
+  5. **Hoàn thiện vòng lặp nhập liệu `run_ui(state)` (`ui.py`):** Phân biệt văn bản thường (gửi tin nhắn tới `current_chat` qua `tcp_layer.send_text_message`) và lệnh điều khiển bắt đầu bằng `/`.
+  6. **Cài đặt đầy đủ các lệnh (`ui.py`):**
      - `/list`: gọi `state.get_online_peers()` và in danh sách peer đang online kèm trạng thái, IP/Port và số tin chưa đọc.
      - `/chat <tên>`: gọi `state.find_peer_by_name(tên)` -> `state.set_current_chat(peer_key)` và in lại lịch sử tin nhắn gần nhất.
      - `/send <đường_dẫn>`: kiểm tra file tồn tại trên máy và gọi `tcp_layer.send_file(...)`.
      - `/status <trạng_thái>`: gọi `state.set_my_status(...)` (vd: `online`, `busy`, `away`).
      - `/back`, `/help` và `/quit` (gọi `state.close_all()` để tắt app sạch sẽ).
-  4. **Tự kiểm thử UI:** Giả lập nhanh 1–2 peer ảo trong `state.peers` để test trước các lệnh và hiển thị trước khi ghép với code UDP/TCP thật.
+  7. **Tự kiểm thử độc lập:** Test UDP với 2 terminal khác cổng TCP (`--port 5000`, `--port 6000`) và giả lập peer trong `state.peers` để test UI trước khi ghép với TCP.
