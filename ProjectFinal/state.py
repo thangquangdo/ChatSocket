@@ -10,7 +10,7 @@ PeerKey = Tuple[str, int]  # (ip, tcp_port)
 
 class ChatState:
     """Quản lý trạng thái toàn cục của Peer một cách an toàn đa luồng (thread-safe)."""
-
+    
     def __init__(self, my_name: str, my_tcp_port: int) -> None:
         self.lock = threading.Lock()
         self.running = threading.Event()
@@ -23,7 +23,7 @@ class ChatState:
         # {(ip, tcp_port): {"name": str, "status": str, "last_seen": float}}
         self.peers: Dict[PeerKey, dict] = {}
 
-        # Peer đang mở khung chat hiện tại
+        # Peer đang mở khung chat hiện tại // Cho nay chua hieu lam
         self.current_chat: Optional[PeerKey] = None
 
         # Lịch sử tin nhắn: {(ip, tcp_port): [{"sender": str, "text": str, "is_me": bool, "time": float}]}

@@ -27,22 +27,44 @@ def _get_local_ips() -> Set[str]:
     return ips
 
 
-def udp_broadcaster(state: ChatState) -> None:
-    """Luồng phát gói tin HELLO mỗi 3 giây tới 255.255.255.255:9999."""
-    sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-    sock.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
-
-    try:
-        while state.running.is_set():
-            name, tcp_port, status = state.get_identity()
-            packet = protocol.build_hello(name, tcp_port, status)
-            try:
+def _broadcast_packet(packet: bytes) -> None:
+    """Phát gói tin HELLO qua tất cả các card mạng IPv4 cục bộ (tránh bị Windows đẩy nhầm ra card ảo)."""
+    local_ips = [ip for ip in _get_local_ips() if not ip.startswith("127.")]
+    if not local_ips:
+        try:
+            with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
+                sock.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
                 sock.sendto(packet, (protocol.BROADCAST_IP, protocol.UDP_PORT))
-            except OSError:
-                pass
-            state.running.wait(timeout=protocol.BROADCAST_INTERVAL)
-    finally:
-        sock.close()
+        except OSError:
+            pass
+        return
+
+    for ip in local_ips:
+        targets = [(protocol.BROADCAST_IP, protocol.UDP_PORT)]
+        parts = ip.split(".")
+        if len(parts) == 4:
+            targets.append((".".join(parts[:3]) + ".255", protocol.UDP_PORT))
+
+        try:
+            with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
+                sock.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
+                sock.bind((ip, 0))
+                for target in targets:
+                    try:
+                        sock.sendto(packet, target)
+                    except OSError:
+                        pass
+        except OSError:
+            pass
+
+
+def udp_broadcaster(state: ChatState) -> None:
+    """Luồng phát gói tin HELLO mỗi 3 giây tới mạng LAN (UDP Port 9999)."""
+    while state.running.is_set():
+        name, tcp_port, status = state.get_identity()
+        packet = protocol.build_hello(name, tcp_port, status)
+        _broadcast_packet(packet)
+        state.running.wait(timeout=protocol.BROADCAST_INTERVAL)
 
 
 def udp_listener(state: ChatState) -> None:
