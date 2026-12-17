@@ -13,13 +13,13 @@ from state import ChatState
 def _print_help() -> None:
     print(
         "\n--- Danh sách lệnh ---\n"
-        "  /list               Xem danh sách người đang online\n"
-        "  /chat <tên>         Mở khung chat với một người\n"
-        "  /send <đường_dẫn>   Gửi file cho người đang chat\n"
-        "  /status <trạng_thái> Đổi trạng thái (vd: online, busy, away)\n"
-        "  /back               Thoát khung chat hiện tại\n"
-        "  /help               Hiện hướng dẫn này\n"
-        "  /quit               Thoát chương trình\n"
+        "  /list                 Xem danh sách người đang online (đánh số thứ tự)\n"
+        "  /chat <tên|số>        Kết nối TCP & mở khung chat với một người\n"
+        "  /send <đường_dẫn>     Gửi file cho người đang chat\n"
+        "  /status <online|away> Đổi trạng thái của bạn\n"
+        "  /leave                Thoát khung chat hiện tại (alias: /back)\n"
+        "  /help                 Hiện hướng dẫn này\n"
+        "  /quit                 Thoát chương trình\n"
     )
 
 
@@ -27,28 +27,39 @@ def _handle_list(state: ChatState) -> None:
     peers = state.get_online_peers()
     unread = state.get_unread_counts()
     if not peers:
+        state.set_last_listed_peers([])
         print("\n[*] Chưa tìm thấy ai khác trong mạng LAN.")
         return
+    ordered_keys = list(peers.keys())
+    state.set_last_listed_peers(ordered_keys)
     print("\n--- Danh sách Online ---")
-    for (ip, port), info in peers.items():
+    for idx, (ip, port) in enumerate(ordered_keys, start=1):
+        info = peers[(ip, port)]
         u = unread.get((ip, port), 0)
         unread_tag = f" ({u} chưa đọc)" if u > 0 else ""
-        print(f"  - {info['name']} [{info['status']}] ({ip}:{port}){unread_tag}")
+        print(f"  {idx}. {info['name']} [{info['status']}] ({ip}:{port}){unread_tag}")
     print()
 
 
 def _handle_chat(arg: str, state: ChatState) -> None:
     if not arg:
-        print("[!] Cú pháp: /chat <tên>")
+        print("[!] Cú pháp: /chat <tên|số>")
         return
     peer_key = state.find_peer_by_name(arg)
     if peer_key is None:
         print(f"[!] Không tìm thấy '{arg}' trong danh sách online. Dùng /list để kiểm tra.")
         return
 
-    history = state.set_current_chat(peer_key)
     peer_name = state.get_peer_name(peer_key)
-    print(f"\n=== Đang chat với {peer_name} ({peer_key[0]}:{peer_key[1]}) ===")
+    try:
+        tcp_layer.ensure_connection(peer_key, state)
+    except OSError as exc:
+        print(f"[!] Không thể kết nối TCP tới {peer_name} ({peer_key[0]}:{peer_key[1]}): {exc}")
+        return
+
+    history = state.set_current_chat(peer_key)
+    print(f"\n[*] Đã kết nối tới {peer_name} ({peer_key[0]}:{peer_key[1]})")
+    print(f"=== Đang chat với {peer_name} ({peer_key[0]}:{peer_key[1]}) ===")
     for msg in history[-20:]:
         ts = datetime.fromtimestamp(msg["time"]).strftime("%H:%M:%S")
         who = "Bạn" if msg["is_me"] else msg["sender"]
@@ -93,15 +104,16 @@ def run_ui(state: ChatState) -> None:
                     _handle_list(state)
                 elif cmd == "/chat":
                     _handle_chat(arg, state)
-                elif cmd == "/back":
+                elif cmd in ("/leave", "/back"):
                     state.set_current_chat(None)
                     print("[*] Đã thoát khỏi khung chat hiện tại.")
                 elif cmd == "/status":
-                    if not arg:
-                        print("[!] Cú pháp: /status <trạng_thái>")
+                    status = arg.lower()
+                    if status not in ("online", "away"):
+                        print("[!] Cú pháp: /status <online|away>")
                     else:
-                        state.set_my_status(arg)
-                        print(f"[*] Đã đổi trạng thái thành: {arg}")
+                        state.set_my_status(status)
+                        print(f"[*] Đã đổi trạng thái thành: {status}")
                 elif cmd == "/send":
                     if current is None:
                         print("[!] Hãy chọn người chat bằng /chat <tên> trước khi gửi file.")

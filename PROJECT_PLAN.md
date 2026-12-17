@@ -34,20 +34,26 @@ flowchart TB
 
 | Giai đoạn | Mã Task | Nội dung | Trạng thái |
 | :--- | :---: | :--- | :---: |
-| **GĐ 1: Khung dự án** | T1.1 | Chốt cấu trúc thư mục, `ChatState` (`state.py`), `protocol.py` và điểm chạy `lanchat.py` | Đã xong (khung) |
-| **GĐ 2: Khám phá mạng** | T2.1 | Gửi gói `HELLO` broadcast mỗi 3s trên cổng UDP `9999` | Chưa làm |
-| | T2.2 | Lắng nghe UDP `9999`, lọc bỏ gói của chính mình, xử lý timeout `10s` | Chưa làm |
-| **GĐ 3: Truyền tải TCP** | T3.1 | Mở cổng TCP lắng nghe (`tcp_acceptor`) và tạo luồng `tcp_receiver` cho mỗi kết nối | Chưa làm |
-| | T3.2 | Viết hàm đọc chính xác `N` bytes từ TCP stream (`recv_exact`) và bóc tách header `MSG` / `FILE` | Chưa làm |
-| | T3.3 | Cài đặt `ensure_connection`, `send_text_message` và `send_file` (chạy luồng riêng không block chat) | Chưa làm |
-| **GĐ 4: Giao diện CLI** | T4.1 | Dựng vòng lặp nhập liệu bằng `prompt_toolkit` (`PromptSession` + `patch_stdout`) | Chưa làm |
-| | T4.2 | Cài đặt các lệnh `/list`, `/chat`, `/send`, `/status`, `/help`, `/quit` & thông báo unread | Chưa làm |
-| **GĐ 5: Ghép & Test** | T5.1 | Test ghép nối giữa 2–3 máy chung Wi-Fi/LAN (chat, unread, gửi file lớn, tắt app đột ngột) | Chưa làm |
+| **GĐ 1: Khung dự án** | T1.1 | Chốt cấu trúc thư mục, `ChatState` (`state.py`), `protocol.py` và điểm chạy `lanchat.py` | Đã xong |
+| **GĐ 2: Khám phá mạng** | T2.1 | Gửi gói `HELLO` broadcast mỗi 3s trên cổng UDP `9999` | Đã xong |
+| | T2.2 | Lắng nghe UDP `9999`, lọc bỏ gói của chính mình, xử lý timeout `10s` | Đã xong |
+| **GĐ 3: Truyền tải TCP** | T3.1 | Mở cổng TCP lắng nghe (`tcp_acceptor`) và tạo luồng `tcp_receiver` cho mỗi kết nối | Đã xong |
+| | T3.2 | Viết hàm đọc chính xác `N` bytes từ TCP stream (`recv_exact`) và bóc tách header `MSG` / `FILE` | Đã xong |
+| | T3.3 | Cài đặt `ensure_connection`, `send_text_message` và `send_file` (kết nối & luồng riêng, hiển thị `%`, xóa file lỗi) | Đã xong |
+| **GĐ 4: Giao diện CLI** | T4.1 | Dựng vòng lặp nhập liệu bằng `prompt_toolkit` (`PromptSession` + `patch_stdout`) | Đã xong |
+| | T4.2 | Cài đặt các lệnh `/list`, `/chat <tên\|số>`, `/send`, `/status <online\|away>`, `/leave`, `/help`, `/quit` & unread | Đã xong |
+| **GĐ 5: Ghép & Test** | T5.1 | Test ghép nối giữa 2–3 máy chung Wi-Fi/LAN (chat, unread, gửi file lớn, tắt app đột ngột) | Đang kiểm thử |
 | | T5.2 | Hoàn thiện báo cáo 5–10 trang (vẽ sơ đồ kiến trúc, luồng dữ liệu, ảnh chụp màn hình demo) | Chưa làm |
 
 ---
 
 ## 3. Phân công nhiệm vụ chi tiết cho 3 người
+
+| Thành viên | Nhánh Git | File phụ trách | Nhiệm vụ chính |
+| :--- | :--- | :--- | :--- |
+| **Thắng (Lead)** | `feat/core` | `state.py`, `lanchat.py` | Giữ ổn định khung lõi & đồng bộ `Lock`, điều phối nhóm, review & merge PR |
+| **Thành** | `feat/tcp-core` | `protocol.py`, `tcp_layer.py` | Chuẩn hóa gói tin (`HELLO`/`MSG`/`FILE`), toàn bộ tầng TCP (gửi file đa luồng), kiểm thử & báo cáo |
+| **Vinh** | `feat/ui-udp` | `udp_layer.py`, `ui.py` | Tầng UDP (`HELLO` 3s, timeout 10s), giao diện `prompt_toolkit`, xử lý lệnh `/list`, `/chat`, `/send`, `/status`, `/leave`, `/quit` |
 
 ### Thắng (Lead — Kiến trúc lõi & Điều phối nhóm)
 - **Nhánh Git:** `feat/core`
@@ -88,5 +94,5 @@ flowchart TB
      - `/chat <tên>`: gọi `state.find_peer_by_name(tên)` -> `state.set_current_chat(peer_key)` và in lại lịch sử tin nhắn gần nhất.
      - `/send <đường_dẫn>`: kiểm tra file tồn tại trên máy và gọi `tcp_layer.send_file(...)`.
      - `/status <trạng_thái>`: gọi `state.set_my_status(...)` (vd: `online`, `busy`, `away`).
-     - `/back`, `/help` và `/quit` (gọi `state.close_all()` để tắt app sạch sẽ).
+     - `/leave` (alias `/back`), `/help` và `/quit` (gọi `state.close_all()` để tắt app sạch sẽ).
   7. **Tự kiểm thử độc lập:** Test UDP với 2 terminal khác cổng TCP (`--port 5000`, `--port 6000`) và giả lập peer trong `state.peers` để test UI trước khi ghép với TCP.

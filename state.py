@@ -22,6 +22,7 @@ class ChatState:
 
         # {(ip, tcp_port): {"name": str, "status": str, "last_seen": float}}
         self.peers: Dict[PeerKey, dict] = {}
+        self.last_listed_peers: List[PeerKey] = []
 
         # Peer đang mở khung chat hiện tại
         self.current_chat: Optional[PeerKey] = None
@@ -79,17 +80,27 @@ class ChatState:
         with self.lock:
             return {k: dict(v) for k, v in self.peers.items()}
 
+    def set_last_listed_peers(self, keys: List[PeerKey]) -> None:
+        with self.lock:
+            self.last_listed_peers = list(keys)
+
     def get_peer_name(self, peer_key: PeerKey) -> str:
         with self.lock:
             info = self.peers.get(peer_key)
             return info["name"] if info else f"{peer_key[0]}:{peer_key[1]}"
 
     def find_peer_by_name(self, name: str) -> Optional[PeerKey]:
-        """Tìm PeerKey khớp tên (không phân biệt hoa thường) hoặc theo dạng ip:port."""
-        target = name.strip().lower()
+        """Tìm PeerKey theo số thứ tự (/list), tên (không phân biệt hoa thường) hoặc ip:port."""
+        target = name.strip()
         with self.lock:
+            if target.isdigit():
+                idx = int(target) - 1
+                ordered = self.last_listed_peers if self.last_listed_peers else list(self.peers.keys())
+                if 0 <= idx < len(ordered) and ordered[idx] in self.peers:
+                    return ordered[idx]
+            target_lower = target.lower()
             for key, info in self.peers.items():
-                if info["name"].lower() == target or f"{key[0]}:{key[1]}" == target:
+                if info["name"].lower() == target_lower or f"{key[0]}:{key[1]}" == target_lower:
                     return key
         return None
 
@@ -147,18 +158,20 @@ class ChatState:
         with self.lock:
             return self.send_locks.setdefault(peer_key, threading.Lock())
 
-    def remove_connection(self, peer_key: PeerKey, expected_sock: Optional[socket.socket] = None) -> None:
+    def remove_connection(self, peer_key: PeerKey, expected_sock: Optional[socket.socket] = None) -> bool:
+        """Gỡ và đóng kết nối TCP. Trả về True nếu đã gỡ kết nối đang hoạt động."""
         with self.lock:
             sock = self.connections.get(peer_key)
             if sock is None:
-                return
+                return False
             if expected_sock is not None and sock is not expected_sock:
-                return
+                return False
             self.connections.pop(peer_key, None)
             try:
                 sock.close()
             except OSError:
                 pass
+            return True
 
     def close_all(self) -> None:
         """Đóng toàn bộ socket và báo hiệu dừng các luồng nền."""

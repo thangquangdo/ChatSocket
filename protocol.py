@@ -16,6 +16,7 @@ RECEIVED_DIR = os.path.join(os.path.expanduser("~"), "Downloads")
 # Tiền tố gói tin
 PREFIX_HELLO = "HELLO"
 PREFIX_IDENT = "IDENT"
+PREFIX_FIDENT = "FIDENT"
 PREFIX_MSG = "MSG"
 PREFIX_FILE = "FILE"
 
@@ -44,9 +45,15 @@ def parse_hello(data: bytes) -> Optional[Tuple[str, int, str]]:
 
 
 def build_ident(name: str, tcp_port: int) -> bytes:
-    """Đóng gói bản tin định danh khi mới mở kết nối TCP: IDENT|<tên>|<tcp_port>|."""
+    """Đóng gói bản tin định danh khi mới mở kết nối TCP chat: IDENT|<tên>|<tcp_port>|."""
     safe_name = name.replace("|", "_").strip() or "Anonymous"
     return f"{PREFIX_IDENT}|{safe_name}|{tcp_port}|".encode(ENCODING)
+
+
+def build_file_ident(name: str, tcp_port: int) -> bytes:
+    """Đóng gói bản tin định danh cho kết nối truyền file riêng: FIDENT|<tên>|<tcp_port>|."""
+    safe_name = name.replace("|", "_").strip() or "Anonymous"
+    return f"{PREFIX_FIDENT}|{safe_name}|{tcp_port}|".encode(ENCODING)
 
 
 def build_msg_packet(text: str) -> bytes:

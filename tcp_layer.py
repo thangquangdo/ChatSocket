@@ -72,8 +72,13 @@ def tcp_acceptor(state: ChatState) -> None:
         server_sock.close()
 
 
-def tcp_receiver(sock: socket.socket, initial_key: PeerKey, state: ChatState) -> None:
-    """Luồng đọc dữ liệu liên tục từ một kết nối TCP và tách gói IDENT / MSG / FILE."""
+def tcp_receiver(
+    sock: socket.socket,
+    initial_key: PeerKey,
+    state: ChatState,
+    is_chat_conn: bool = True,
+) -> None:
+    """Luồng đọc dữ liệu liên tục từ một kết nối TCP và tách gói IDENT / FIDENT / MSG / FILE."""
     peer_key: PeerKey = initial_key
     remote_ip = initial_key[0]
 
@@ -91,8 +96,21 @@ def tcp_receiver(sock: socket.socket, initial_key: PeerKey, state: ChatState) ->
                 try:
                     listening_port = int(port_str)
                     peer_key = (remote_ip, listening_port)
+                    is_chat_conn = True
                     state.update_peer(remote_ip, listening_port, peer_name, "online")
                     state.register_connection(peer_key, sock)
+                except ValueError:
+                    pass
+
+            elif packet_type == protocol.PREFIX_FIDENT:
+                peer_name = _recv_until_pipe(sock)
+                port_str = _recv_until_pipe(sock)
+                if peer_name is None or port_str is None:
+                    break
+                try:
+                    listening_port = int(port_str)
+                    peer_key = (remote_ip, listening_port)
+                    is_chat_conn = False
                 except ValueError:
                     pass
 
@@ -121,16 +139,25 @@ def tcp_receiver(sock: socket.socket, initial_key: PeerKey, state: ChatState) ->
 
                 remaining = file_size
                 aborted = False
-                with open(save_path, "wb") as f:
-                    while remaining > 0:
-                        chunk = sock.recv(min(protocol.BUFFER_SIZE, remaining))
-                        if not chunk:
-                            aborted = True
-                            break
-                        f.write(chunk)
-                        remaining -= len(chunk)
+                try:
+                    with open(save_path, "wb") as f:
+                        while remaining > 0:
+                            chunk = sock.recv(min(protocol.BUFFER_SIZE, remaining))
+                            if not chunk:
+                                aborted = True
+                                break
+                            f.write(chunk)
+                            remaining -= len(chunk)
+                except OSError:
+                    aborted = True
 
                 if aborted:
+                    if os.path.exists(save_path):
+                        try:
+                            os.remove(save_path)
+                        except OSError:
+                            pass
+                    print(f"\n[!] Nhận file '{os.path.basename(save_path)}' bị gián đoạn, đã xóa phần file lỗi.")
                     break
 
                 sender_name = state.get_peer_name(peer_key)
@@ -144,7 +171,14 @@ def tcp_receiver(sock: socket.socket, initial_key: PeerKey, state: ChatState) ->
     except (OSError, ValueError):
         pass
     finally:
-        state.remove_connection(peer_key, expected_sock=sock)
+        if is_chat_conn:
+            removed = state.remove_connection(peer_key, expected_sock=sock)
+            if removed and state.running.is_set():
+                peer_name = state.get_peer_name(peer_key)
+                print(f"\n[*] {peer_name} ({peer_key[0]}:{peer_key[1]}) đã đóng kết nối TCP.")
+                if state.get_current_chat() == peer_key:
+                    state.set_current_chat(None)
+                    print("[*] Đã quay về màn hình chính.")
         try:
             sock.close()
         except OSError:
@@ -190,28 +224,49 @@ def send_text_message(peer_key: PeerKey, text: str, state: ChatState) -> None:
 
 
 def send_file(peer_key: PeerKey, filepath: str, state: ChatState) -> None:
-    """Tạo luồng riêng (File Sender Thread) để đọc từng mảnh file và gửi qua TCP."""
+    """Tạo luồng và kết nối TCP riêng (File Sender Thread) để gửi file không chặn chat."""
     def _worker() -> None:
         filename = os.path.basename(filepath)
         file_size = os.path.getsize(filepath)
-        header = protocol.build_file_header(filename, file_size)
-        send_lock = state.get_send_lock(peer_key)
+        my_name, my_port, _ = state.get_identity()
+        ip, port = peer_key
+        file_sock: Optional[socket.socket] = None
 
         try:
-            with send_lock:
-                sock = ensure_connection(peer_key, state)
-                sock.sendall(header)
-                with open(filepath, "rb") as f:
-                    while True:
-                        chunk = f.read(protocol.BUFFER_SIZE)
-                        if not chunk:
-                            break
-                        sock.sendall(chunk)
+            file_sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+            file_sock.settimeout(5.0)
+            file_sock.connect((ip, port))
+            file_sock.settimeout(None)
+
+            file_sock.sendall(protocol.build_file_ident(my_name, my_port))
+            file_sock.sendall(protocol.build_file_header(filename, file_size))
+
+            sent_bytes = 0
+            next_milestone = 20
+            with open(filepath, "rb") as f:
+                while True:
+                    chunk = f.read(protocol.BUFFER_SIZE)
+                    if not chunk:
+                        break
+                    file_sock.sendall(chunk)
+                    sent_bytes += len(chunk)
+                    if file_size > 0:
+                        percent = int(sent_bytes * 100 / file_size)
+                        if percent >= next_milestone and next_milestone < 100:
+                            print(f"\n[*] Đang gửi '{filename}': {percent}%")
+                            while next_milestone <= percent:
+                                next_milestone += 20
+
             peer_name = state.get_peer_name(peer_key)
-            state.add_message(peer_key, state.my_name, f"[Đã gửi file: {filename} ({file_size} bytes)]", is_me=True)
-            print(f"\n[*] Đã gửi xong file '{filename}' tới {peer_name}.")
+            state.add_message(peer_key, my_name, f"[Đã gửi file: {filename} ({file_size} bytes)]", is_me=True)
+            print(f"\n[*] Đang gửi '{filename}': 100% — Hoàn tất gửi tới {peer_name}.")
         except OSError as exc:
-            state.remove_connection(peer_key)
             print(f"\n[!] Lỗi khi gửi file '{filename}': {exc}")
+        finally:
+            if file_sock is not None:
+                try:
+                    file_sock.close()
+                except OSError:
+                    pass
 
     threading.Thread(target=_worker, name=f"FileSender-{os.path.basename(filepath)}", daemon=True).start()
