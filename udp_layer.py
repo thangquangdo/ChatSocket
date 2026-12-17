@@ -1,10 +1,23 @@
 """Tầng Khám phá mạng (UDP Layer - Port 9999)."""
 
 import socket
-from typing import Set
+from typing import Optional, Set
 
 import protocol
 from state import ChatState
+
+
+def _get_primary_ip() -> Optional[str]:
+    """Lấy IPv4 của card mạng chính đang có Default Gateway (tránh card ảo WSL/Hyper-V)."""
+    try:
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+            s.connect(("8.8.8.8", 80))
+            ip = s.getsockname()[0]
+            if ip and not ip.startswith("127."):
+                return ip
+    except OSError:
+        pass
+    return None
 
 
 def _get_local_ips() -> Set[str]:
@@ -17,20 +30,17 @@ def _get_local_ips() -> Set[str]:
     except OSError:
         pass
 
-    # Mẹo lấy IP card mạng chính đang kết nối LAN/Internet
-    try:
-        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
-            s.connect(("8.8.8.8", 80))
-            ips.add(s.getsockname()[0])
-    except OSError:
-        pass
+    primary = _get_primary_ip()
+    if primary:
+        ips.add(primary)
     return ips
 
 
 def _broadcast_packet(packet: bytes) -> None:
-    """Phát gói tin HELLO qua tất cả các card mạng IPv4 cục bộ (tránh bị Windows đẩy nhầm ra card ảo)."""
-    local_ips = [ip for ip in _get_local_ips() if not ip.startswith("127.")]
-    if not local_ips:
+    """Ưu tiên phát HELLO qua card mạng chính; chỉ quét các card khác khi offline."""
+    primary = _get_primary_ip()
+    target_ips = [primary] if primary else [ip for ip in _get_local_ips() if not ip.startswith("127.")]
+    if not target_ips:
         try:
             with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
                 sock.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
@@ -39,7 +49,7 @@ def _broadcast_packet(packet: bytes) -> None:
             pass
         return
 
-    for ip in local_ips:
+    for ip in target_ips:
         targets = [(protocol.BROADCAST_IP, protocol.UDP_PORT)]
         parts = ip.split(".")
         if len(parts) == 4:
