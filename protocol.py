@@ -1,8 +1,6 @@
-"""Quy chuẩn giao thức tầng ứng dụng và các hằng số dùng chung.
+"""Quy chuẩn giao thức tầng ứng dụng và các hằng số dùng chung."""
 
-Phụ trách: Thành (nhánh `feat/tcp-core`)
-"""
-
+import os
 from typing import Optional, Tuple
 
 # Cấu hình mạng mặc định
@@ -13,17 +11,19 @@ BROADCAST_INTERVAL = 3.0   # Giây: chu kỳ gửi gói HELLO
 PEER_TIMEOUT = 10.0        # Giây: thời gian im lặng tối đa trước khi coi là offline
 BUFFER_SIZE = 4096
 ENCODING = "utf-8"
+RECEIVED_DIR = os.path.join(os.path.expanduser("~"), "Downloads")
 
 # Tiền tố gói tin
 PREFIX_HELLO = "HELLO"
+PREFIX_IDENT = "IDENT"
 PREFIX_MSG = "MSG"
 PREFIX_FILE = "FILE"
 
 
 def build_hello(name: str, tcp_port: int, status: str = "online") -> bytes:
     """Đóng gói bản tin khám phá UDP: HELLO|<tên>|<tcp_port>|<trạng_thái>."""
-    safe_name = name.replace("|", "_").strip()
-    safe_status = status.replace("|", "_").strip()
+    safe_name = name.replace("|", "_").strip() or "Anonymous"
+    safe_status = status.replace("|", "_").strip() or "online"
     payload = f"{PREFIX_HELLO}|{safe_name}|{tcp_port}|{safe_status}"
     return payload.encode(ENCODING)
 
@@ -41,6 +41,12 @@ def parse_hello(data: bytes) -> Optional[Tuple[str, int, str]]:
         return name, tcp_port, status
     except (UnicodeDecodeError, ValueError):
         return None
+
+
+def build_ident(name: str, tcp_port: int) -> bytes:
+    """Đóng gói bản tin định danh khi mới mở kết nối TCP: IDENT|<tên>|<tcp_port>|."""
+    safe_name = name.replace("|", "_").strip() or "Anonymous"
+    return f"{PREFIX_IDENT}|{safe_name}|{tcp_port}|".encode(ENCODING)
 
 
 def build_msg_packet(text: str) -> bytes:

@@ -10,7 +10,7 @@ PeerKey = Tuple[str, int]  # (ip, tcp_port)
 
 class ChatState:
     """Quản lý trạng thái toàn cục của Peer một cách an toàn đa luồng (thread-safe)."""
-
+    
     def __init__(self, my_name: str, my_tcp_port: int) -> None:
         self.lock = threading.Lock()
         self.running = threading.Event()
@@ -32,8 +32,9 @@ class ChatState:
         # Bộ đếm tin nhắn chưa đọc: {(ip, tcp_port): int}
         self.unread: Dict[PeerKey, int] = {}
 
-        # Các kết nối TCP đang mở: {(ip, tcp_port): socket.socket}
+        # Các kết nối TCP đang mở và khóa gửi riêng cho từng kết nối
         self.connections: Dict[PeerKey, socket.socket] = {}
+        self.send_locks: Dict[PeerKey, threading.Lock] = {}
 
     # --- Quản lý thông tin bản thân ---
 
@@ -78,12 +79,17 @@ class ChatState:
         with self.lock:
             return {k: dict(v) for k, v in self.peers.items()}
 
+    def get_peer_name(self, peer_key: PeerKey) -> str:
+        with self.lock:
+            info = self.peers.get(peer_key)
+            return info["name"] if info else f"{peer_key[0]}:{peer_key[1]}"
+
     def find_peer_by_name(self, name: str) -> Optional[PeerKey]:
-        """Tìm PeerKey đầu tiên khớp tên (không phân biệt hoa thường)."""
+        """Tìm PeerKey khớp tên (không phân biệt hoa thường) hoặc theo dạng ip:port."""
         target = name.strip().lower()
         with self.lock:
             for key, info in self.peers.items():
-                if info["name"].lower() == target:
+                if info["name"].lower() == target or f"{key[0]}:{key[1]}" == target:
                     return key
         return None
 
@@ -102,12 +108,12 @@ class ChatState:
         with self.lock:
             return self.current_chat
 
-    def add_message(self, peer_key: PeerKey, sender: str, text: str, is_me: bool = False) -> Tuple[bool, int]:
-        """Lưu tin nhắn vào lịch sử.
+    def get_unread_counts(self) -> Dict[PeerKey, int]:
+        with self.lock:
+            return dict(self.unread)
 
-        Trả về (is_active_chat, unread_count):
-        - is_active_chat = True nếu người dùng đang mở đúng khung chat với `peer_key`.
-        """
+    def add_message(self, peer_key: PeerKey, sender: str, text: str, is_me: bool = False) -> Tuple[bool, int]:
+        """Lưu tin nhắn vào lịch sử. Trả về (is_active_chat, unread_count)."""
         with self.lock:
             self.messages.setdefault(peer_key, []).append({
                 "sender": sender,
@@ -124,20 +130,35 @@ class ChatState:
 
     def register_connection(self, peer_key: PeerKey, sock: socket.socket) -> None:
         with self.lock:
+            old = self.connections.get(peer_key)
+            if old is not None and old is not sock:
+                try:
+                    old.close()
+                except OSError:
+                    pass
             self.connections[peer_key] = sock
+            self.send_locks.setdefault(peer_key, threading.Lock())
 
     def get_connection(self, peer_key: PeerKey) -> Optional[socket.socket]:
         with self.lock:
             return self.connections.get(peer_key)
 
-    def remove_connection(self, peer_key: PeerKey) -> None:
+    def get_send_lock(self, peer_key: PeerKey) -> threading.Lock:
         with self.lock:
-            sock = self.connections.pop(peer_key, None)
-            if sock is not None:
-                try:
-                    sock.close()
-                except OSError:
-                    pass
+            return self.send_locks.setdefault(peer_key, threading.Lock())
+
+    def remove_connection(self, peer_key: PeerKey, expected_sock: Optional[socket.socket] = None) -> None:
+        with self.lock:
+            sock = self.connections.get(peer_key)
+            if sock is None:
+                return
+            if expected_sock is not None and sock is not expected_sock:
+                return
+            self.connections.pop(peer_key, None)
+            try:
+                sock.close()
+            except OSError:
+                pass
 
     def close_all(self) -> None:
         """Đóng toàn bộ socket và báo hiệu dừng các luồng nền."""
