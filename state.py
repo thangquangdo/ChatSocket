@@ -51,11 +51,17 @@ class ChatState:
     # --- Quản lý danh sách Peer (Tầng UDP gọi) ---
 
     def update_peer(self, ip: str, tcp_port: int, name: str, status: str) -> bool:
-        """Cập nhật hoặc thêm peer mới. Trả về True nếu đây là peer mới xuất hiện."""
+        """Cập nhật hoặc thêm peer mới (lọc trùng nếu cùng name + tcp_port qua nhiều card mạng)."""
         key = (ip, tcp_port)
         now = time.time()
         with self.lock:
             is_new = key not in self.peers
+            if is_new:
+                for existing_key, info in self.peers.items():
+                    if info["name"] == name and existing_key[1] == tcp_port:
+                        info["status"] = status
+                        info["last_seen"] = now
+                        return False
             self.peers[key] = {
                 "name": name,
                 "status": status,

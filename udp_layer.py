@@ -37,9 +37,8 @@ def _get_local_ips() -> Set[str]:
 
 
 def _broadcast_packet(packet: bytes) -> None:
-    """Ưu tiên phát HELLO qua card mạng chính; chỉ quét các card khác khi offline."""
-    primary = _get_primary_ip()
-    target_ips = [primary] if primary else [ip for ip in _get_local_ips() if not ip.startswith("127.")]
+    """Phát gói tin HELLO qua tất cả các card mạng IPv4 cục bộ (gồm cả Mobile Hotspot 192.168.137.1)."""
+    target_ips = [ip for ip in _get_local_ips() if not ip.startswith("127.")]
     if not target_ips:
         try:
             with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
