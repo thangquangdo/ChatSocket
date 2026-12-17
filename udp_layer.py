@@ -74,7 +74,7 @@ def udp_broadcaster(state: ChatState) -> None:
         name, tcp_port, status = state.get_identity()
         packet = protocol.build_hello(name, tcp_port, status)
         _broadcast_packet(packet)
-        state.running.wait(timeout=protocol.BROADCAST_INTERVAL)
+        state.stop_event.wait(timeout=protocol.BROADCAST_INTERVAL)
 
 
 def udp_listener(state: ChatState) -> None:

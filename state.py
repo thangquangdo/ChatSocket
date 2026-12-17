@@ -15,6 +15,7 @@ class ChatState:
         self.lock = threading.Lock()
         self.running = threading.Event()
         self.running.set()
+        self.stop_event = threading.Event()
 
         self.my_name = my_name
         self.my_tcp_port = my_tcp_port
@@ -176,6 +177,7 @@ class ChatState:
     def close_all(self) -> None:
         """Đóng toàn bộ socket và báo hiệu dừng các luồng nền."""
         self.running.clear()
+        self.stop_event.set()
         with self.lock:
             for sock in self.connections.values():
                 try:
