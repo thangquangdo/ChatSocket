@@ -94,6 +94,9 @@ def udp_listener(state: ChatState) -> None:
                 if parsed is not None:
                     name, tcp_port, status = parsed
                     _, my_tcp_port, _ = state.get_identity()
+                    # Cập nhật lại local_ips nếu máy vừa đổi Wi-Fi / Hotspot
+                    if tcp_port == my_tcp_port and sender_ip not in local_ips:
+                        local_ips = _get_local_ips()
                     # Bỏ qua gói tin của chính mình (cùng IP máy này và cùng cổng TCP)
                     if not (sender_ip in local_ips and tcp_port == my_tcp_port):
                         is_new = state.update_peer(sender_ip, tcp_port, name, status)
