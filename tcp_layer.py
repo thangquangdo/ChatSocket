@@ -3,7 +3,7 @@
 import os
 import socket
 import threading
-from typing import Optional
+from typing import Optional, Tuple
 
 import protocol
 from state import ChatState, PeerKey
@@ -43,6 +43,19 @@ def _unique_save_path(directory: str, filename: str) -> str:
         candidate = os.path.join(directory, f"{base}_{counter}{ext}")
         counter += 1
     return candidate
+
+
+def _recv_ident_fields(sock: socket.socket) -> Optional[Tuple[str, str, int]]:
+    """Đọc 3 trường `<uid>|<name>|<tcp_port>|` của gói IDENT hoặc FIDENT."""
+    peer_uid = _recv_until_pipe(sock)
+    peer_name = _recv_until_pipe(sock)
+    port_str = _recv_until_pipe(sock)
+    if peer_uid is None or peer_name is None or port_str is None:
+        return None
+    try:
+        return peer_uid.strip(), peer_name, int(port_str)
+    except ValueError:
+        return None
 
 
 def tcp_acceptor(state: ChatState) -> None:
@@ -89,30 +102,22 @@ def tcp_receiver(
                 break
 
             if packet_type == protocol.PREFIX_IDENT:
-                peer_name = _recv_until_pipe(sock)
-                port_str = _recv_until_pipe(sock)
-                if peer_name is None or port_str is None:
+                ident = _recv_ident_fields(sock)
+                if ident is None:
                     break
-                try:
-                    listening_port = int(port_str)
-                    peer_key = (remote_ip, listening_port)
-                    is_chat_conn = True
-                    state.update_peer(remote_ip, listening_port, peer_name, "online")
-                    state.register_connection(peer_key, sock)
-                except ValueError:
-                    pass
+                peer_uid, peer_name, listening_port = ident
+                state.update_peer(remote_ip, listening_port, peer_name, "online", uid=peer_uid)
+                peer_key = state.find_peer_by_uid(peer_uid) or (remote_ip, listening_port)
+                is_chat_conn = True
+                state.register_connection(peer_key, sock)
 
             elif packet_type == protocol.PREFIX_FIDENT:
-                peer_name = _recv_until_pipe(sock)
-                port_str = _recv_until_pipe(sock)
-                if peer_name is None or port_str is None:
+                ident = _recv_ident_fields(sock)
+                if ident is None:
                     break
-                try:
-                    listening_port = int(port_str)
-                    peer_key = (remote_ip, listening_port)
-                    is_chat_conn = False
-                except ValueError:
-                    pass
+                peer_uid, _, listening_port = ident
+                peer_key = state.find_peer_by_uid(peer_uid) or (remote_ip, listening_port)
+                is_chat_conn = False
 
             elif packet_type == protocol.PREFIX_MSG:
                 len_str = _recv_until_pipe(sock)
@@ -198,7 +203,7 @@ def ensure_connection(peer_key: PeerKey, state: ChatState) -> socket.socket:
     sock.settimeout(None)
 
     my_name, my_port, _ = state.get_identity()
-    sock.sendall(protocol.build_ident(my_name, my_port))
+    sock.sendall(protocol.build_ident(my_name, my_port, uid=state.my_uid))
 
     state.register_connection(peer_key, sock)
     threading.Thread(
@@ -238,7 +243,7 @@ def send_file(peer_key: PeerKey, filepath: str, state: ChatState) -> None:
             file_sock.connect((ip, port))
             file_sock.settimeout(None)
 
-            file_sock.sendall(protocol.build_file_ident(my_name, my_port))
+            file_sock.sendall(protocol.build_file_ident(my_name, my_port, uid=state.my_uid))
             file_sock.sendall(protocol.build_file_header(filename, file_size))
 
             sent_bytes = 0

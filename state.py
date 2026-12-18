@@ -3,6 +3,7 @@
 import socket
 import threading
 import time
+import uuid
 from typing import Dict, List, Optional, Tuple
 
 PeerKey = Tuple[str, int]  # (ip, tcp_port)
@@ -17,11 +18,12 @@ class ChatState:
         self.running.set()
         self.stop_event = threading.Event()
 
+        self.my_uid = uuid.uuid4().hex[:8]
         self.my_name = my_name
         self.my_tcp_port = my_tcp_port
         self.my_status = "online"
 
-        # {(ip, tcp_port): {"name": str, "status": str, "last_seen": float}}
+        # {(ip, tcp_port): {"uid": str, "name": str, "status": str, "last_seen": float}}
         self.peers: Dict[PeerKey, dict] = {}
         self.last_listed_peers: List[PeerKey] = []
 
@@ -50,24 +52,36 @@ class ChatState:
 
     # --- Quản lý danh sách Peer (Tầng UDP gọi) ---
 
-    def update_peer(self, ip: str, tcp_port: int, name: str, status: str) -> bool:
-        """Cập nhật hoặc thêm peer mới (lọc trùng nếu cùng name + tcp_port qua nhiều card mạng)."""
+    def update_peer(self, ip: str, tcp_port: int, name: str, status: str, uid: str = "") -> bool:
+        """Cập nhật hoặc thêm peer mới (lọc trùng theo UID nếu cùng máy có nhiều card mạng)."""
         key = (ip, tcp_port)
         now = time.time()
         with self.lock:
             is_new = key not in self.peers
-            if is_new:
+            if is_new and uid:
                 for existing_key, info in self.peers.items():
-                    if info["name"] == name and existing_key[1] == tcp_port:
+                    if info.get("uid") == uid:
+                        info["name"] = name
                         info["status"] = status
                         info["last_seen"] = now
                         return False
             self.peers[key] = {
+                "uid": uid,
                 "name": name,
                 "status": status,
                 "last_seen": now,
             }
             return is_new
+
+    def find_peer_by_uid(self, uid: str) -> Optional[PeerKey]:
+        """Tìm PeerKey đang lưu ứng với `uid` (nếu có)."""
+        if not uid:
+            return None
+        with self.lock:
+            for key, info in self.peers.items():
+                if info.get("uid") == uid:
+                    return key
+        return None
 
     def remove_stale_peers(self, timeout: float) -> List[Tuple[PeerKey, str]]:
         """Xóa các peer không phản hồi quá `timeout` giây. Trả về danh sách [(key, name)] đã xóa."""
